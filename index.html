@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IEEE 519 THD/TDD Analyzer</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -946,66 +944,149 @@ function calcTDD(harmonics, iDemand) {
     return (Math.sqrt(sumSq) / iDemand) * 100;
 }
 
-// ===================== CHART =====================
+// ===================== CHART (self-contained, no external libs) =====================
+// Keeps the same call signature; oldChart/setChart are unused but retained for compatibility.
+const _chartState = {}; // canvasId -> {data} for redraw on resize
+
 function renderChart(canvasId, harmonics, base, limitFn, yLabel, oldChart, setChart, getPct) {
-    const ctx = document.getElementById(canvasId).getContext('2d');
-    if (oldChart) oldChart.destroy();
-
-    const labels  = harmonics.map(({ h }) => `H${h}`);
-    const data    = harmonics.map(({ h }) => getPct(h));
-    const limits  = harmonics.map(({ h }) => limitFn(h));
-    const colors  = data.map((d, i) =>
-        d > limits[i] ? 'rgba(220,38,38,0.8)' : 'rgba(30,64,175,0.72)');
-
-    const chart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: yLabel,
-                    data,
-                    backgroundColor: colors,
-                    borderRadius: 3,
-                    order: 2,
-                },
-                {
-                    label: 'IEEE 519 Limit',
-                    data: limits,
-                    type: 'line',
-                    borderColor: 'rgba(220,38,38,0.55)',
-                    borderDash: [5, 4],
-                    borderWidth: 1.8,
-                    pointRadius: 0,
-                    fill: false,
-                    order: 1,
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            animation: { duration: 400 },
-            plugins: {
-                legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 14 } },
-                tooltip: {
-                    callbacks: {
-                        label: ctx => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(3)}%`
-                    }
-                }
-            },
-            scales: {
-                x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-                y: {
-                    beginAtZero: true,
-                    title: { display: true, text: yLabel, font: { size: 11 } },
-                    grid: { color: 'rgba(0,0,0,0.045)' },
-                    ticks: { callback: v => v.toFixed(1) + '%' }
-                }
-            }
-        }
-    });
-    setChart(chart);
+    const data   = harmonics.map(({ h }) => ({ h, val: getPct(h), limit: limitFn(h) }));
+    _chartState[canvasId] = { data, yLabel };
+    drawBarChart(canvasId);
 }
+
+function drawBarChart(canvasId) {
+    const state = _chartState[canvasId];
+    if (!state) return;
+    const { data, yLabel } = state;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    // High-DPI crisp rendering, width driven by container
+    const cssW = canvas.parentElement.clientWidth || 600;
+    const cssH = 260;
+    const dpr  = window.devicePixelRatio || 1;
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width  = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const padL = 46, padR = 14, padT = 26, padB = 32;
+    const plotW = cssW - padL - padR;
+    const plotH = cssH - padT - padB;
+
+    // Y scale
+    const maxVal = Math.max(
+        0.0001,
+        ...data.map(d => d.val),
+        ...data.map(d => d.limit)
+    );
+    const yMax = niceCeil(maxVal * 1.12);
+    const yToPx = v => padT + plotH - (v / yMax) * plotH;
+
+    // Gridlines + Y ticks
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const ticks = 5;
+    for (let i = 0; i <= ticks; i++) {
+        const v = (yMax / ticks) * i;
+        const y = yToPx(v);
+        ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'right';
+        ctx.fillText(v.toFixed(1) + '%', padL - 6, y);
+    }
+
+    // Bars
+    const n = data.length;
+    const slot = plotW / n;
+    const barW = Math.min(slot * 0.66, 26);
+    data.forEach((d, i) => {
+        const cx = padL + slot * i + slot / 2;
+        const over = d.val > d.limit;
+        const yTop = yToPx(d.val);
+        const h = padT + plotH - yTop;
+        ctx.fillStyle = over ? 'rgba(220,38,38,0.82)' : 'rgba(30,64,175,0.74)';
+        roundRectTop(ctx, cx - barW / 2, yTop, barW, Math.max(h, 0), 3);
+        ctx.fill();
+
+        // X label (every label; rotate-free, small)
+        ctx.fillStyle = '#475569';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.font = (n > 18 ? '8.5px' : '10px') + ' system-ui, sans-serif';
+        ctx.fillText('H' + d.h, cx, padT + plotH + 5);
+        ctx.textBaseline = 'middle';
+        ctx.font = '10px system-ui, sans-serif';
+    });
+
+    // Limit line (dashed red, stepped per-harmonic)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(220,38,38,0.6)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    data.forEach((d, i) => {
+        const x0 = padL + slot * i;
+        const x1 = padL + slot * (i + 1);
+        const y  = yToPx(d.limit);
+        if (i === 0) ctx.moveTo(x0, y); else ctx.lineTo(x0, y);
+        ctx.lineTo(x1, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Legend
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '11px system-ui, sans-serif';
+    let lx = padL;
+    const ly = 12;
+    ctx.fillStyle = 'rgba(30,64,175,0.74)';
+    ctx.fillRect(lx, ly - 5, 12, 10); lx += 16;
+    ctx.fillStyle = '#334155';
+    ctx.fillText(yLabel, lx, ly); lx += ctx.measureText(yLabel).width + 18;
+    ctx.strokeStyle = 'rgba(220,38,38,0.6)';
+    ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 18, ly); ctx.stroke();
+    ctx.setLineDash([]); lx += 22;
+    ctx.fillStyle = '#334155';
+    ctx.fillText('IEEE 519 Limit', lx, ly);
+}
+
+function roundRectTop(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h);
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+}
+
+function niceCeil(v) {
+    if (v <= 0) return 1;
+    const exp = Math.floor(Math.log10(v));
+    const base = Math.pow(10, exp);
+    const f = v / base;
+    const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+    return nice * base;
+}
+
+// Redraw charts on resize so they stay crisp/responsive on mobile rotation
+let _resizeTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(() => {
+        Object.keys(_chartState).forEach(drawBarChart);
+    }, 150);
+});
 </script>
 </body>
 </html>

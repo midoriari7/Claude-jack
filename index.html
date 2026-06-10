@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IEEE 519 THD/TDD Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 60%, #1d4ed8 100%);
+            color: white;
+            padding: 18px 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+        }
+
+        .container { max-width: 1260px; margin: 0 auto; padding: 24px; }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 22px 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+            margin-bottom: 18px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 10px;
+            margin-bottom: 22px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px 20px;
+            border-radius: 7px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.18s;
+            background: transparent;
+            color: #64748b;
+        }
+        .tab.active { background: white; color: #1e40af; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+        .section-title {
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #64748b;
+            margin-bottom: 12px;
+        }
+
+        .form-group { margin-bottom: 14px; }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #374151;
+            margin-bottom: 4px;
+        }
+
+        input[type="number"], select, textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1.5px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #1e293b;
+            background: white;
+            transition: border-color 0.18s, box-shadow 0.18s;
+            outline: none;
+        }
+        input[type="number"]:focus, select:focus, textarea:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+        }
+        input[type="number"] { -moz-appearance: textfield; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+        .harmonic-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+            gap: 7px;
+        }
+        .harmonic-item label { font-size: 11px; color: #6b7280; margin-bottom: 2px; }
+        .harmonic-item input { padding: 6px 8px; font-size: 13px; }
+
+        .btn-primary {
+            background: #1e40af;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.18s;
+            width: 100%;
+        }
+        .btn-primary:hover { background: #1d4ed8; }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #374151;
+            border: 1.5px solid #d1d5db;
+            padding: 7px 14px;
+            border-radius: 7px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-secondary:hover { background: #e2e8f0; }
+
+        .result-card {
+            border-radius: 12px;
+            padding: 20px 24px;
+            text-align: center;
+        }
+        .result-card.pass { background: linear-gradient(135deg,#dcfce7,#bbf7d0); border: 2px solid #16a34a; }
+        .result-card.fail { background: linear-gradient(135deg,#fee2e2,#fecaca); border: 2px solid #dc2626; }
+
+        .result-value { font-size: 52px; font-weight: 800; line-height: 1; }
+        .result-label { font-size: 13px; opacity: 0.75; margin-top: 5px; }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+        }
+        .badge-pass { background: #16a34a; color: white; }
+        .badge-fail { background: #dc2626; color: white; }
+
+        .compliance-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .compliance-table th {
+            background: #f8fafc;
+            padding: 9px 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #374151;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .compliance-table td { padding: 7px 12px; border-bottom: 1px solid #f1f5f9; }
+        .compliance-table tr:hover td { background: #f8fafc; }
+
+        .dot-pass { color: #16a34a; }
+        .dot-fail { color: #dc2626; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 900px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .harmonic-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+        }
+
+        .info-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 12px;
+            color: #1e40af;
+            line-height: 1.65;
+        }
+
+        .limits-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .limits-table th, .limits-table td { padding: 7px 10px; border: 1px solid #e2e8f0; text-align: center; }
+        .limits-table th { background: #1e40af; color: white; font-weight: 600; }
+        .limits-table tr:nth-child(even) td { background: #f8fafc; }
+
+        .hidden { display: none; }
+
+        .progress-bar {
+            height: 18px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .toggle-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1.5px solid #d1d5db;
+            background: white;
+            font-size: 13px;
+            cursor: pointer;
+            color: #374151;
+            transition: all 0.15s;
+        }
+        .toggle-btn.active { background: #1e40af; color: white; border-color: #1e40af; }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 12px;
+        }
+        .summary-item {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 12px 14px;
+            text-align: center;
+        }
+        .summary-item .val { font-size: 24px; font-weight: 700; }
+        .summary-item .lbl { font-size: 11px; color: #64748b; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="max-width:1260px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div>
+            <div style="font-size:21px; font-weight:700; letter-spacing:-0.3px;">⚡ IEEE 519 THD / TDD Analyzer</div>
+            <div style="font-size:12.5px; opacity:0.75; margin-top:2px;">Power Quality Harmonic Compliance &mdash; IEEE 519-2014</div>
+        </div>
+        <div style="text-align:right; font-size:11.5px; opacity:0.65; line-height:1.6;">
+            <div>Voltage THD &amp; Current TDD Analysis</div>
+            <div>Point of Common Coupling (PCC)</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('voltage')">📊 Voltage THD</button>
+        <button class="tab" onclick="switchTab('current')">⚡ Current TDD</button>
+        <button class="tab" onclick="switchTab('limits')">📋 Limits Reference</button>
+    </div>
+
+    <!-- ===================== VOLTAGE TAB ===================== -->
+    <div id="tab-voltage">
+        <div class="grid-2">
+
+            <!-- Left: inputs -->
+            <div>
+                <div class="card">
+                    <div class="section-title">System Configuration</div>
+                    <div class="form-group">
+                        <label>Bus Voltage Level at PCC</label>
+                        <select id="v-voltage-class" onchange="updateVoltageLimitInfo()">
+                            <option value="lv">≤ 1.0 kV &nbsp;(Low Voltage)</option>
+                            <option value="mv" selected>1 kV &lt; V ≤ 69 kV &nbsp;(Medium Voltage)</option>
+                            <option value="hv">69 kV &lt; V ≤ 161 kV &nbsp;(High Voltage)</option>
+                            <option value="ehv">&gt; 161 kV &nbsp;(Extra-High Voltage)</option>
+                        </select>
+                    </div>
+                    <div id="v-limit-info" class="info-box"></div>
+                </div>
+
+                <div class="card">
+                    <div class="section-title">Harmonic Voltage Input</div>
+                    <div style="display:flex; gap:8px; margin-bottom:14px;">
+                        <button class="toggle-btn active" id="v-toggle-manual" onclick="setVInputMethod('manual')">Manual Entry</button>
+                        <button class="toggle-btn" id="v-toggle-csv" onclick="setVInputMethod('csv')">CSV / Paste</button>
+                    </div>
+
+                    <div id="v-manual">
+                        <div class="form-group">
+                            <label>V₁ &mdash; Fundamental Voltage (V, kV, or pu)</label>
+                            <input type="number" id="v-fund" placeholder="e.g. 120" min="0" step="any" value="120">
+                        </div>
+                        <div class="section-title" style="margin-top:14px;">Harmonic Voltages H2 &ndash; H50 (same unit as V₁)</div>
+                        <div class="harmonic-grid" id="v-grid"></div>
+                    </div>
+
+                    <div id="v-csv" class="hidden">
+                        <div class="info-box" style="margin-bottom:10px;">
+                            Paste values: <strong>V1, V2, V3, &hellip;, V50</strong> (comma or space separated)
+                        </div>
+                        <textarea id="v-csv-text" rows="4" placeholder="120, 0, 5.2, 0, 2.1, 0, 0.8, 0, 0.3 ..."></textarea>
+                        <button class="btn-secondary" style="margin-top:8px;" onclick="parseVCsv()">Parse &rarr; Fill</button>
+                    </div>
+
+                    <div style="display:flex; gap:8px; margin-top:14px;">
+                        <button class="btn-secondary" onclick="clearV()">Clear</button>
+                        <button class="btn-secondary" onclick="sampleV()">Load Sample</button>
+                    </div>
+                </div>
+
+                <button class="btn-primary" onclick="analyzeVoltage()">&#9654; &nbsp;Analyze Voltage Harmonics</button>
+            </div>
+
+            <!-- Right: results -->
+            <div>
+                <div id="v-placeholder" class="card" style="text-align:center; padding:64px 20px; color:#94a3b8;">
+                    <div style="font-size:52px; line-height:1;">📊</div>
+                    <div style="font-size:15px; font-weight:500; margin-top:14px;">Enter values and click Analyze</div>
+                    <div style="font-size:13px; margin-top:4px;">THD results will appear here</div>
+                </div>
+
+                <div id="v-results" class="hidden">
+                    <div class="card">
+                        <div class="section-title">THD Result</div>
+                        <div id="v-result-card" class="result-card"></div>
+                        <div style="margin-top:14px;">
+                            <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b; margin-bottom:5px;">
+                                <span>THD vs Limit</span>
+                                <span id="v-bar-lbl"></span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="v-prog" class="progress-fill" style="width:0%;"></div>
+                            </div>
+                        </div>
+                        <div class="summary-grid" style="margin-top:14px;" id="v-summary"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-title">Harmonic Spectrum (H2 &ndash; H25)</div>
+                        <canvas id="v-chart" height="230"></canvas>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-title">Individual Harmonic Compliance</div>
+                        <div style="overflow-x:auto;">
+                            <table class="compliance-table">
+                                <thead>
+                                    <tr>
+                                        <th>Harmonic</th>
+                                        <th>Magnitude</th>
+                                        <th>% of V₁</th>
+                                        <th>IEEE 519 Limit</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="v-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== CURRENT TAB ===================== -->
+    <div id="tab-current" class="hidden">
+        <div class="grid-2">
+
+            <div>
+                <div class="card">
+                    <div class="section-title">System Configuration</div>
+                    <div class="form-group">
+                        <label>Bus Voltage Level at PCC</label>
+                        <select id="i-voltage-class" onchange="updateCurrentLimitInfo()">
+                            <option value="lv">≤ 1.0 kV &nbsp;(Low Voltage)</option>
+                            <option value="mv" selected>1 kV &lt; V ≤ 69 kV &nbsp;(Medium Voltage)</option>
+                            <option value="hv">69 kV &lt; V ≤ 161 kV &nbsp;(High Voltage)</option>
+                            <option value="ehv">&gt; 161 kV &nbsp;(Extra-High Voltage)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>ISC / IL Ratio &mdash; Short-circuit to Max Demand Current</label>
+                        <input type="number" id="i-isc-il" placeholder="e.g. 20" min="0.1" step="0.1" value="20" oninput="updateCurrentLimitInfo()">
+                    </div>
+                    <div class="form-group">
+                        <label>Maximum Demand Load Current I<sub>L</sub> (A) &mdash; TDD base</label>
+                        <input type="number" id="i-demand" placeholder="e.g. 100" min="0.001" step="any" value="100">
+                    </div>
+                    <div id="i-limit-info" class="info-box"></div>
+                </div>
+
+                <div class="card">
+                    <div class="section-title">Harmonic Current Input</div>
+                    <div style="display:flex; gap:8px; margin-bottom:14px;">
+                        <button class="toggle-btn active" id="i-toggle-manual" onclick="setIInputMethod('manual')">Manual Entry</button>
+                        <button class="toggle-btn" id="i-toggle-csv" onclick="setIInputMethod('csv')">CSV / Paste</button>
+                    </div>
+
+                    <div id="i-manual">
+                        <div class="form-group">
+                            <label>I₁ &mdash; Fundamental Current (A)</label>
+                            <input type="number" id="i-fund" placeholder="e.g. 80" min="0" step="any" value="80">
+                        </div>
+                        <div class="section-title" style="margin-top:14px;">Harmonic Currents H2 &ndash; H50 (A)</div>
+                        <div class="harmonic-grid" id="i-grid"></div>
+                    </div>
+
+                    <div id="i-csv" class="hidden">
+                        <div class="info-box" style="margin-bottom:10px;">
+                            Paste values: <strong>I1, I2, I3, &hellip;, I50</strong>
+                        </div>
+                        <textarea id="i-csv-text" rows="4" placeholder="80, 0, 8.5, 0, 3.2, 0, 1.1, 0, 0.5 ..."></textarea>
+                        <button class="btn-secondary" style="margin-top:8px;" onclick="parseICsv()">Parse &rarr; Fill</button>
+                    </div>
+
+                    <div style="display:flex; gap:8px; margin-top:14px;">
+                        <button class="btn-secondary" onclick="clearI()">Clear</button>
+                        <button class="btn-secondary" onclick="sampleI()">Load Sample</button>
+                    </div>
+                </div>
+
+                <button class="btn-primary" onclick="analyzeCurrent()">&#9654; &nbsp;Analyze Current Harmonics</button>
+            </div>
+
+            <div>
+                <div id="i-placeholder" class="card" style="text-align:center; padding:64px 20px; color:#94a3b8;">
+                    <div style="font-size:52px; line-height:1;">⚡</div>
+                    <div style="font-size:15px; font-weight:500; margin-top:14px;">Enter values and click Analyze</div>
+                    <div style="font-size:13px; margin-top:4px;">TDD results will appear here</div>
+                </div>
+
+                <div id="i-results" class="hidden">
+                    <div class="card">
+                        <div class="section-title">TDD Result</div>
+                        <div id="i-result-card" class="result-card"></div>
+                        <div style="margin-top:14px;">
+                            <div style="display:flex; justify-content:space-between; font-size:12px; color:#64748b; margin-bottom:5px;">
+                                <span>TDD vs Limit</span>
+                                <span id="i-bar-lbl"></span>
+                            </div>
+                            <div class="progress-bar">
+                                <div id="i-prog" class="progress-fill" style="width:0%;"></div>
+                            </div>
+                        </div>
+                        <div class="summary-grid" style="margin-top:14px;" id="i-summary"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-title">Harmonic Spectrum (H2 &ndash; H25)</div>
+                        <canvas id="i-chart" height="230"></canvas>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-title">Individual Harmonic Compliance</div>
+                        <div style="overflow-x:auto;">
+                            <table class="compliance-table">
+                                <thead>
+                                    <tr>
+                                        <th>Harmonic</th>
+                                        <th>Magnitude (A)</th>
+                                        <th>% of I<sub>L</sub></th>
+                                        <th>IEEE 519 Limit</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="i-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== LIMITS REFERENCE TAB ===================== -->
+    <div id="tab-limits" class="hidden">
+        <div class="grid-2">
+            <div class="card">
+                <div class="section-title">Voltage Distortion Limits — IEEE 519-2014 Table 1</div>
+                <table class="limits-table">
+                    <thead>
+                        <tr><th>Bus Voltage at PCC</th><th>Individual Harmonic (%)</th><th>Total THD (%)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="text-align:left;">V ≤ 1.0 kV</td><td>5.0</td><td>8.0</td></tr>
+                        <tr><td style="text-align:left;">1 kV &lt; V ≤ 69 kV</td><td>3.0</td><td>5.0</td></tr>
+                        <tr><td style="text-align:left;">69 kV &lt; V ≤ 161 kV</td><td>1.5</td><td>2.5</td></tr>
+                        <tr><td style="text-align:left;">161 kV &lt; V</td><td>1.0</td><td>1.5</td></tr>
+                    </tbody>
+                </table>
+                <p style="font-size:11px; color:#6b7280; margin-top:8px; line-height:1.5;">
+                    Expressed as a percentage of the nominal fundamental voltage at the PCC.<br>
+                    Even harmonics are limited to 25% of the odd harmonic limits.
+                </p>
+            </div>
+
+            <div class="card">
+                <div class="section-title">Current Distortion Limits ≤ 69 kV — IEEE 519-2014 Table 2</div>
+                <div style="overflow-x:auto;">
+                    <table class="limits-table">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="vertical-align:middle;">ISC / IL</th>
+                                <th colspan="5">Individual Harmonic (% of I<sub>L</sub>)</th>
+                                <th rowspan="2" style="vertical-align:middle;">TDD (%)</th>
+                            </tr>
+                            <tr>
+                                <th>h &lt; 11</th><th>11≤h&lt;17</th><th>17≤h&lt;23</th><th>23≤h&lt;35</th><th>35≤h</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>&lt; 20</td><td>4.0</td><td>2.0</td><td>1.5</td><td>0.6</td><td>0.3</td><td>5.0</td></tr>
+                            <tr><td>20 – 50</td><td>7.0</td><td>3.5</td><td>2.5</td><td>1.0</td><td>0.5</td><td>8.0</td></tr>
+                            <tr><td>50 – 100</td><td>10.0</td><td>4.5</td><td>4.0</td><td>1.5</td><td>0.7</td><td>12.0</td></tr>
+                            <tr><td>100 – 1000</td><td>12.0</td><td>5.5</td><td>5.0</td><td>2.0</td><td>1.0</td><td>15.0</td></tr>
+                            <tr><td>&gt; 1000</td><td>15.0</td><td>7.0</td><td>6.0</td><td>2.5</td><td>1.4</td><td>20.0</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p style="font-size:11px; color:#6b7280; margin-top:8px; line-height:1.5;">
+                    TDD = Total Demand Distortion, based on maximum demand load current (I<sub>L</sub>).<br>
+                    For 69 kV &lt; V ≤ 161 kV: multiply limits × 0.5 &nbsp;|&nbsp; For V &gt; 161 kV: multiply limits × 0.25.<br>
+                    Even harmonics limited to 25% of the odd harmonic limits above.
+                </p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">Key Definitions</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(270px,1fr)); gap:16px; font-size:13px; line-height:1.7;">
+                <div>
+                    <strong>THD — Total Harmonic Distortion</strong><br>
+                    THD(%) = √(V₂² + V₃² + … + V₅₀²) / V₁ × 100<br>
+                    where V₁ = fundamental voltage
+                </div>
+                <div>
+                    <strong>TDD — Total Demand Distortion</strong><br>
+                    TDD(%) = √(I₂² + I₃² + … + I₅₀²) / I<sub>L</sub> × 100<br>
+                    where I<sub>L</sub> = max demand load current
+                </div>
+                <div>
+                    <strong>ISC — Short-Circuit Current</strong><br>
+                    Maximum short-circuit current available at the Point of Common Coupling (PCC)
+                </div>
+                <div>
+                    <strong>I<sub>L</sub> — Max Demand Load Current</strong><br>
+                    Fundamental current at rated or peak demand; typically averaged over 12 months per IEEE 519
+                </div>
+                <div>
+                    <strong>PCC — Point of Common Coupling</strong><br>
+                    The electrical boundary between the utility supply network and the customer installation
+                </div>
+                <div>
+                    <strong>Even Harmonics</strong><br>
+                    Limited to 25% of corresponding odd harmonic limits. Typically negligible in balanced 3-phase systems.
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">Common Harmonic Sources</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:12px; font-size:13px;">
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>Variable Frequency Drives (VFDs)</strong><br>
+                    <span style="color:#64748b;">Dominant: H5, H7, H11, H13</span>
+                </div>
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>Switch-Mode Power Supplies</strong><br>
+                    <span style="color:#64748b;">Dominant: H3, H5, H7 (odd)</span>
+                </div>
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>Arc Furnaces</strong><br>
+                    <span style="color:#64748b;">Wide spectrum, inter-harmonics</span>
+                </div>
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>Fluorescent / LED Lighting</strong><br>
+                    <span style="color:#64748b;">Dominant: H3, H5, H7</span>
+                </div>
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>Transformers (saturation)</strong><br>
+                    <span style="color:#64748b;">Dominant: H3, H5 (odd)</span>
+                </div>
+                <div style="background:#f8fafc; border-radius:8px; padding:12px;">
+                    <strong>6-Pulse Rectifiers</strong><br>
+                    <span style="color:#64748b;">H5, H7, H11, H13 (6k±1)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /container -->
+
+<script>
+// ===================== IEEE 519-2014 DATA =====================
+
+const V_LIMITS = {
+    lv:  { label: '≤ 1.0 kV',         indiv: 5.0, thd: 8.0 },
+    mv:  { label: '1 kV – 69 kV',      indiv: 3.0, thd: 5.0 },
+    hv:  { label: '69 kV – 161 kV',    indiv: 1.5, thd: 2.5 },
+    ehv: { label: '> 161 kV',          indiv: 1.0, thd: 1.5 },
+};
+
+// Table 2 base rows (≤ 69kV); for HV ×0.5, EHV ×0.25
+const I_LIMITS_BASE = [
+    { maxRatio: 20,       g: [4.0,  2.0, 1.5, 0.6, 0.3], tdd: 5.0  },
+    { maxRatio: 50,       g: [7.0,  3.5, 2.5, 1.0, 0.5], tdd: 8.0  },
+    { maxRatio: 100,      g: [10.0, 4.5, 4.0, 1.5, 0.7], tdd: 12.0 },
+    { maxRatio: 1000,     g: [12.0, 5.5, 5.0, 2.0, 1.0], tdd: 15.0 },
+    { maxRatio: Infinity, g: [15.0, 7.0, 6.0, 2.5, 1.4], tdd: 20.0 },
+];
+
+function harmonicGroup(h) {
+    if (h < 11) return 0;
+    if (h < 17) return 1;
+    if (h < 23) return 2;
+    if (h < 35) return 3;
+    return 4;
+}
+
+function getILimits(iscIl, vc) {
+    const row = I_LIMITS_BASE.find(r => iscIl < r.maxRatio) || I_LIMITS_BASE[I_LIMITS_BASE.length - 1];
+    const m = vc === 'hv' ? 0.5 : vc === 'ehv' ? 0.25 : 1.0;
+    return { g: row.g.map(v => v * m), tdd: row.tdd * m };
+}
+
+function indivILimit(h, iscIl, vc) {
+    const { g } = getILimits(iscIl, vc);
+    let lim = g[harmonicGroup(h)];
+    if (h % 2 === 0) lim *= 0.25;
+    return lim;
+}
+
+// ===================== CHART REFS =====================
+let vChartRef = null, iChartRef = null;
+
+// ===================== INIT =====================
+window.addEventListener('load', () => {
+    buildGrid('v-grid', 'vh');
+    buildGrid('i-grid', 'ih');
+    updateVoltageLimitInfo();
+    updateCurrentLimitInfo();
+});
+
+function buildGrid(containerId, prefix) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = '';
+    for (let h = 2; h <= 50; h++) {
+        el.insertAdjacentHTML('beforeend', `
+            <div class="harmonic-item">
+                <label>H${h}</label>
+                <input type="number" id="${prefix}${h}" placeholder="0" min="0" step="any" value="0">
+            </div>`);
+    }
+}
+
+// ===================== TABS =====================
+function switchTab(name) {
+    ['voltage', 'current', 'limits'].forEach((t, i) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+        document.querySelectorAll('.tab')[i].classList.toggle('active', t === name);
+    });
+}
+
+// ===================== INPUT METHOD =====================
+function setVInputMethod(m) {
+    document.getElementById('v-manual').classList.toggle('hidden', m !== 'manual');
+    document.getElementById('v-csv').classList.toggle('hidden', m !== 'csv');
+    document.getElementById('v-toggle-manual').classList.toggle('active', m === 'manual');
+    document.getElementById('v-toggle-csv').classList.toggle('active', m === 'csv');
+}
+function setIInputMethod(m) {
+    document.getElementById('i-manual').classList.toggle('hidden', m !== 'manual');
+    document.getElementById('i-csv').classList.toggle('hidden', m !== 'csv');
+    document.getElementById('i-toggle-manual').classList.toggle('active', m === 'manual');
+    document.getElementById('i-toggle-csv').classList.toggle('active', m === 'csv');
+}
+
+// ===================== LIMIT INFO =====================
+function updateVoltageLimitInfo() {
+    const vc = document.getElementById('v-voltage-class').value;
+    const l = V_LIMITS[vc];
+    document.getElementById('v-limit-info').innerHTML =
+        `<strong>IEEE 519-2014 Limits (${l.label}):</strong><br>
+         Individual harmonic: <strong>${l.indiv}%</strong> of V₁ &nbsp;|&nbsp;
+         Total THD: <strong>${l.thd}%</strong> of V₁`;
+}
+
+function updateCurrentLimitInfo() {
+    const vc  = document.getElementById('i-voltage-class').value;
+    const isc = parseFloat(document.getElementById('i-isc-il').value) || 20;
+    const { g, tdd } = getILimits(isc, vc);
+    const grpNames = ['h&lt;11','11≤h&lt;17','17≤h&lt;23','23≤h&lt;35','35≤h'];
+    const rows = grpNames.map((n,i) => `${n}: <strong>${g[i].toFixed(1)}%</strong>`).join(' &nbsp;|&nbsp; ');
+    document.getElementById('i-limit-info').innerHTML =
+        `<strong>IEEE 519-2014 Limits (ISC/IL = ${isc}):</strong><br>${rows}<br>
+         TDD limit: <strong>${tdd.toFixed(1)}%</strong> of I<sub>L</sub>`;
+}
+
+// ===================== CSV PARSE =====================
+function fillFromCsv(text, fundId, prefix) {
+    const vals = text.trim().split(/[\s,;]+/).map(Number).filter(v => !isNaN(v) && v >= 0);
+    if (!vals.length) { alert('No valid numbers found.'); return; }
+    document.getElementById(fundId).value = vals[0] ?? '';
+    for (let h = 2; h <= 50; h++) {
+        const el = document.getElementById(`${prefix}${h}`);
+        if (el) el.value = vals[h - 1] ?? 0;
+    }
+}
+function parseVCsv() {
+    fillFromCsv(document.getElementById('v-csv-text').value, 'v-fund', 'vh');
+    setVInputMethod('manual');
+}
+function parseICsv() {
+    fillFromCsv(document.getElementById('i-csv-text').value, 'i-fund', 'ih');
+    setIInputMethod('manual');
+}
+
+// ===================== SAMPLE DATA =====================
+function sampleV() {
+    document.getElementById('v-fund').value = 120;
+    const s = { 3:3.5, 5:5.2, 7:2.1, 9:0.8, 11:1.2, 13:0.9, 17:0.4, 19:0.3, 23:0.2, 25:0.15 };
+    for (let h = 2; h <= 50; h++) {
+        const el = document.getElementById(`vh${h}`);
+        if (el) el.value = s[h] || 0;
+    }
+}
+function sampleI() {
+    document.getElementById('i-fund').value = 80;
+    document.getElementById('i-demand').value = 100;
+    const s = { 3:8.5, 5:6.2, 7:3.8, 9:1.5, 11:2.1, 13:1.4, 17:0.6, 19:0.5, 23:0.2 };
+    for (let h = 2; h <= 50; h++) {
+        const el = document.getElementById(`ih${h}`);
+        if (el) el.value = s[h] || 0;
+    }
+}
+function clearV() {
+    document.getElementById('v-fund').value = '';
+    for (let h = 2; h <= 50; h++) { const el = document.getElementById(`vh${h}`); if (el) el.value = 0; }
+}
+function clearI() {
+    document.getElementById('i-fund').value = '';
+    for (let h = 2; h <= 50; h++) { const el = document.getElementById(`ih${h}`); if (el) el.value = 0; }
+}
+
+// ===================== ANALYSIS: VOLTAGE =====================
+function analyzeVoltage() {
+    const v1 = parseFloat(document.getElementById('v-fund').value);
+    if (!v1 || v1 <= 0) { alert('Enter a valid fundamental voltage V₁ > 0'); return; }
+
+    const vc  = document.getElementById('v-voltage-class').value;
+    const lim = V_LIMITS[vc];
+
+    const harmonics = [];
+    for (let h = 2; h <= 50; h++) {
+        const val = Math.abs(parseFloat(document.getElementById(`vh${h}`)?.value) || 0);
+        harmonics.push({ h, val });
+    }
+
+    const thd = calcTHD(harmonics, v1);
+    const pass = thd <= lim.thd;
+
+    // Show results
+    document.getElementById('v-placeholder').classList.add('hidden');
+    document.getElementById('v-results').classList.remove('hidden');
+
+    // Result card
+    const badge = pass
+        ? '<span class="badge badge-pass">&#10003; PASS</span>'
+        : '<span class="badge badge-fail">&#10005; FAIL</span>';
+    document.getElementById('v-result-card').className = `result-card ${pass ? 'pass' : 'fail'}`;
+    document.getElementById('v-result-card').innerHTML = `
+        <div class="result-value">${thd.toFixed(3)}%</div>
+        <div class="result-label">Total Harmonic Distortion (THD)</div>
+        <div style="margin-top:10px;">${badge}</div>
+        <div style="font-size:12.5px; margin-top:8px; opacity:0.75;">
+            Limit: ${lim.thd}% &nbsp;&bull;&nbsp; Bus: ${lim.label}
+        </div>`;
+
+    // Progress bar
+    const pct = Math.min((thd / lim.thd) * 100, 100);
+    const prog = document.getElementById('v-prog');
+    prog.style.width = pct + '%';
+    prog.style.background = pass ? '#16a34a' : '#dc2626';
+    document.getElementById('v-bar-lbl').textContent = `${thd.toFixed(2)}% / ${lim.thd}% limit`;
+
+    // Summary stats
+    const nonZero = harmonics.filter(x => x.val > 0);
+    const dominant = nonZero.sort((a, b) => b.val - a.val)[0];
+    const failCount = nonZero.filter(({ h, val }) => {
+        const ilim = h % 2 === 0 ? lim.indiv * 0.25 : lim.indiv;
+        return (val / v1 * 100) > ilim;
+    }).length;
+
+    document.getElementById('v-summary').innerHTML = `
+        <div class="summary-item">
+            <div class="val" style="color:${pass?'#16a34a':'#dc2626'}">${thd.toFixed(2)}%</div>
+            <div class="lbl">Measured THD</div>
+        </div>
+        <div class="summary-item">
+            <div class="val">${lim.thd}%</div>
+            <div class="lbl">THD Limit</div>
+        </div>
+        <div class="summary-item">
+            <div class="val">${nonZero.length}</div>
+            <div class="lbl">Active Harmonics</div>
+        </div>
+        <div class="summary-item">
+            <div class="val" style="color:${failCount>0?'#dc2626':'#16a34a'}">${failCount}</div>
+            <div class="lbl">Indiv. Limit Fails</div>
+        </div>
+        ${dominant ? `
+        <div class="summary-item">
+            <div class="val">H${dominant.h}</div>
+            <div class="lbl">Dominant Harmonic</div>
+        </div>` : ''}`;
+
+    // Chart
+    renderChart('v-chart', harmonics.slice(0, 24), v1,
+        h => { const il = h % 2 === 0 ? lim.indiv * 0.25 : lim.indiv; return il; },
+        '% of V₁', vChartRef, c => vChartRef = c,
+        h => (harmonics[h-2]?.val / v1 * 100) || 0);
+
+    // Compliance table
+    const tbody = document.getElementById('v-tbody');
+    tbody.innerHTML = '';
+    const active = [...harmonics].sort((a,b)=>b.val-a.val).filter(x=>x.val>0);
+    if (!active.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">All harmonics are zero</td></tr>';
+        return;
+    }
+    active.forEach(({ h, val }) => {
+        const pct = (val / v1) * 100;
+        const ilim = h % 2 === 0 ? lim.indiv * 0.25 : lim.indiv;
+        const ok = pct <= ilim;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>H${h}</strong> ${h%2===0?'<span style="color:#94a3b8;font-size:11px;">(even)</span>':''}</td>
+            <td>${val.toFixed(5)}</td>
+            <td>${pct.toFixed(3)}%</td>
+            <td>${ilim.toFixed(2)}%</td>
+            <td>${ok
+                ? '<span class="dot-pass">&#11044;</span> Pass'
+                : '<span class="dot-fail">&#11044;</span> <strong>FAIL</strong>'}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+// ===================== ANALYSIS: CURRENT =====================
+function analyzeCurrent() {
+    const i1      = parseFloat(document.getElementById('i-fund').value);
+    const iDemand = parseFloat(document.getElementById('i-demand').value);
+    if (!i1 || i1 <= 0)      { alert('Enter a valid fundamental current I₁ > 0'); return; }
+    if (!iDemand || iDemand <= 0) { alert('Enter a valid demand current IL > 0'); return; }
+
+    const vc   = document.getElementById('i-voltage-class').value;
+    const iscIl = parseFloat(document.getElementById('i-isc-il').value) || 20;
+    const { g, tdd: tddLim } = getILimits(iscIl, vc);
+
+    const harmonics = [];
+    for (let h = 2; h <= 50; h++) {
+        const val = Math.abs(parseFloat(document.getElementById(`ih${h}`)?.value) || 0);
+        harmonics.push({ h, val });
+    }
+
+    const tdd  = calcTDD(harmonics, iDemand);
+    const pass = tdd <= tddLim;
+
+    document.getElementById('i-placeholder').classList.add('hidden');
+    document.getElementById('i-results').classList.remove('hidden');
+
+    const badge = pass
+        ? '<span class="badge badge-pass">&#10003; PASS</span>'
+        : '<span class="badge badge-fail">&#10005; FAIL</span>';
+    document.getElementById('i-result-card').className = `result-card ${pass ? 'pass' : 'fail'}`;
+    document.getElementById('i-result-card').innerHTML = `
+        <div class="result-value">${tdd.toFixed(3)}%</div>
+        <div class="result-label">Total Demand Distortion (TDD)</div>
+        <div style="margin-top:10px;">${badge}</div>
+        <div style="font-size:12.5px; margin-top:8px; opacity:0.75;">
+            Limit: ${tddLim.toFixed(1)}% &nbsp;&bull;&nbsp; ISC/IL = ${iscIl}
+        </div>`;
+
+    const pct = Math.min((tdd / tddLim) * 100, 100);
+    const prog = document.getElementById('i-prog');
+    prog.style.width = pct + '%';
+    prog.style.background = pass ? '#16a34a' : '#dc2626';
+    document.getElementById('i-bar-lbl').textContent = `${tdd.toFixed(2)}% / ${tddLim.toFixed(1)}% limit`;
+
+    const nonZero = harmonics.filter(x => x.val > 0);
+    const dominant = [...nonZero].sort((a,b) => b.val - a.val)[0];
+    const failCount = nonZero.filter(({ h, val }) => (val / iDemand * 100) > indivILimit(h, iscIl, vc)).length;
+
+    document.getElementById('i-summary').innerHTML = `
+        <div class="summary-item">
+            <div class="val" style="color:${pass?'#16a34a':'#dc2626'}">${tdd.toFixed(2)}%</div>
+            <div class="lbl">Measured TDD</div>
+        </div>
+        <div class="summary-item">
+            <div class="val">${tddLim.toFixed(1)}%</div>
+            <div class="lbl">TDD Limit</div>
+        </div>
+        <div class="summary-item">
+            <div class="val">${nonZero.length}</div>
+            <div class="lbl">Active Harmonics</div>
+        </div>
+        <div class="summary-item">
+            <div class="val" style="color:${failCount>0?'#dc2626':'#16a34a'}">${failCount}</div>
+            <div class="lbl">Indiv. Limit Fails</div>
+        </div>
+        ${dominant ? `
+        <div class="summary-item">
+            <div class="val">H${dominant.h}</div>
+            <div class="lbl">Dominant Harmonic</div>
+        </div>` : ''}`;
+
+    // Chart (values as % of IL)
+    const asPercIL = harmonics.map(({ h, val }) => ({ h, val: (val / iDemand) * 100 }));
+    renderChart('i-chart', asPercIL.slice(0, 24), 100,
+        h => indivILimit(h, iscIl, vc),
+        '% of IL', iChartRef, c => iChartRef = c,
+        h => asPercIL[h-2]?.val || 0);
+
+    // Table
+    const tbody = document.getElementById('i-tbody');
+    tbody.innerHTML = '';
+    const active = [...harmonics].sort((a,b) => b.val - a.val).filter(x => x.val > 0);
+    if (!active.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">All harmonics are zero</td></tr>';
+        return;
+    }
+    active.forEach(({ h, val }) => {
+        const pctIL = (val / iDemand) * 100;
+        const lim   = indivILimit(h, iscIl, vc);
+        const ok    = pctIL <= lim;
+        const tr    = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>H${h}</strong> ${h%2===0?'<span style="color:#94a3b8;font-size:11px;">(even)</span>':''}</td>
+            <td>${val.toFixed(4)}</td>
+            <td>${pctIL.toFixed(3)}%</td>
+            <td>${lim.toFixed(2)}%</td>
+            <td>${ok
+                ? '<span class="dot-pass">&#11044;</span> Pass'
+                : '<span class="dot-fail">&#11044;</span> <strong>FAIL</strong>'}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+// ===================== MATH =====================
+function calcTHD(harmonics, fundamental) {
+    const sumSq = harmonics.reduce((s, { val }) => s + val * val, 0);
+    return (Math.sqrt(sumSq) / fundamental) * 100;
+}
+function calcTDD(harmonics, iDemand) {
+    const sumSq = harmonics.reduce((s, { val }) => s + val * val, 0);
+    return (Math.sqrt(sumSq) / iDemand) * 100;
+}
+
+// ===================== CHART =====================
+function renderChart(canvasId, harmonics, base, limitFn, yLabel, oldChart, setChart, getPct) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    if (oldChart) oldChart.destroy();
+
+    const labels  = harmonics.map(({ h }) => `H${h}`);
+    const data    = harmonics.map(({ h }) => getPct(h));
+    const limits  = harmonics.map(({ h }) => limitFn(h));
+    const colors  = data.map((d, i) =>
+        d > limits[i] ? 'rgba(220,38,38,0.8)' : 'rgba(30,64,175,0.72)');
+
+    const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: yLabel,
+                    data,
+                    backgroundColor: colors,
+                    borderRadius: 3,
+                    order: 2,
+                },
+                {
+                    label: 'IEEE 519 Limit',
+                    data: limits,
+                    type: 'line',
+                    borderColor: 'rgba(220,38,38,0.55)',
+                    borderDash: [5, 4],
+                    borderWidth: 1.8,
+                    pointRadius: 0,
+                    fill: false,
+                    order: 1,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            animation: { duration: 400 },
+            plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 14 } },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(3)}%`
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                y: {
+                    beginAtZero: true,
+                    title: { display: true, text: yLabel, font: { size: 11 } },
+                    grid: { color: 'rgba(0,0,0,0.045)' },
+                    ticks: { callback: v => v.toFixed(1) + '%' }
+                }
+            }
+        }
+    });
+    setChart(chart);
+}
+</script>
+</body>
+</html>
